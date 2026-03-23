@@ -1,0 +1,2527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>FLL Autonomous Rover – Interactive Mission Demo</title>
+<style>
+  body { 
+    margin:0; 
+    overflow:hidden; 
+    background: linear-gradient(135deg, #0a0e1a 0%, #1a1f35 100%);
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  }
+  
+  #ui { 
+    position:fixed; 
+    top:20px; 
+    left:20px; 
+    display:flex; 
+    flex-direction:column;
+    gap:12px; 
+    z-index:10; 
+  }
+  
+  .mode-buttons {
+    display:flex;
+    gap:8px;
+    background:rgba(15,23,42,0.9);
+    padding:12px;
+    border-radius:12px;
+    border:1px solid rgba(56,189,248,0.3);
+    backdrop-filter: blur(10px);
+  }
+  
+  .mode-buttons button { 
+    padding:10px 18px; 
+    border-radius:8px; 
+    border:2px solid #334155; 
+    background:#1e293b; 
+    color:#e5e7eb; 
+    cursor:pointer;
+    font-weight:600;
+    transition: all 0.3s ease;
+    position:relative;
+    overflow:hidden;
+  }
+  
+  .mode-buttons button:hover {
+    border-color:#38bdf8;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(56,189,248,0.3);
+  }
+  
+  .mode-buttons button.active { 
+    background: linear-gradient(135deg, #1e40af 0%, #3b82f6 100%);
+    border-color:#60a5fa; 
+    box-shadow: 0 0 20px rgba(56,189,248,0.5);
+  }
+  
+  #stats {
+    background:rgba(15,23,42,0.9);
+    padding:16px;
+    border-radius:12px;
+    border:1px solid rgba(56,189,248,0.3);
+    color:#e5e7eb;
+    min-width:250px;
+    backdrop-filter: blur(10px);
+  }
+  
+  #stats h3 {
+    margin:0 0 12px 0;
+    color:#38bdf8;
+    font-size:16px;
+    border-bottom:2px solid #1e40af;
+    padding-bottom:8px;
+  }
+  
+  .stat-row {
+    display:flex;
+    justify-content:space-between;
+    margin:8px 0;
+    font-size:14px;
+  }
+  
+  .stat-label {
+    color:#94a3b8;
+  }
+  
+  .stat-value {
+    color:#38bdf8;
+    font-weight:700;
+  }
+  
+  .stat-value.charging {
+    color:#10b981;
+    animation: pulse-green 1.5s ease-in-out infinite;
+  }
+  
+  @keyframes pulse-green {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.6; }
+  }
+  
+  .progress-bar {
+    width:100%;
+    height:8px;
+    background:#1e293b;
+    border-radius:4px;
+    margin-top:4px;
+    overflow:hidden;
+  }
+  
+  .progress-fill {
+    height:100%;
+    background: linear-gradient(90deg, #3b82f6 0%, #38bdf8 100%);
+    transition: width 0.3s ease;
+    box-shadow: 0 0 10px rgba(56,189,248,0.5);
+  }
+  
+  .progress-fill.charging {
+    background: linear-gradient(90deg, #10b981 0%, #34d399 100%);
+    box-shadow: 0 0 10px rgba(16,185,129,0.5);
+  }
+  
+  #controls {
+    position:fixed;
+    bottom:20px;
+    left:20px;
+    background:rgba(15,23,42,0.9);
+    padding:16px;
+    border-radius:12px;
+    border:1px solid rgba(56,189,248,0.3);
+    backdrop-filter: blur(10px);
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+  }
+  
+  #controls button {
+    padding:10px 20px;
+    margin:4px;
+    border-radius:8px;
+    border:2px solid #334155;
+    background:#1e293b;
+    color:#e5e7eb;
+    cursor:pointer;
+    font-weight:600;
+    transition: all 0.3s ease;
+  }
+  
+  #controls button:hover {
+    border-color:#38bdf8;
+    transform: scale(1.05);
+  }
+  
+  #controls button.danger {
+    border-color:#ef4444;
+  }
+  
+  #controls button.danger:hover {
+    background:#dc2626;
+    border-color:#f87171;
+  }
+  
+  #manual-controls {
+    display:none;
+    gap:8px;
+  }
+  
+  #manual-controls.active {
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+  }
+  
+  .drive-pad {
+    display:grid;
+    grid-template-columns: repeat(3, 50px);
+    grid-template-rows: repeat(3, 50px);
+    gap:4px;
+    margin:8px 0;
+  }
+  
+  .drive-btn {
+    padding:0 !important;
+    margin:0 !important;
+    width:50px;
+    height:50px;
+    font-size:20px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    user-select:none;
+  }
+  
+  .drive-btn:active {
+    background:#3b82f6;
+    transform:scale(0.95);
+  }
+  
+  .drive-btn.pressed {
+    background:#3b82f6;
+    border-color:#60a5fa;
+  }
+  
+  .speed-control {
+    display:flex;
+    align-items:center;
+    gap:10px;
+    width:100%;
+    margin-top:8px;
+  }
+  
+  .speed-control input {
+    flex:1;
+  }
+  
+  .speed-control label {
+    color:#94a3b8;
+    font-size:12px;
+  }
+  
+  #control-mode-toggle {
+    border-color:#10b981;
+  }
+  
+  #control-mode-toggle:hover {
+    background:#059669;
+    border-color:#34d399;
+  }
+  
+  #hint { 
+    position:fixed; 
+    right:20px; 
+    top:20px; 
+    background:rgba(15,23,42,0.9);
+    padding:12px 16px; 
+    border-radius:12px; 
+    color:#e5e7eb;
+    border:1px solid rgba(56,189,248,0.3);
+    backdrop-filter: blur(10px);
+    font-size:13px;
+  }
+  
+  #keyboard-hint {
+    position:fixed;
+    right:20px;
+    top:80px;
+    background:rgba(15,23,42,0.9);
+    padding:12px 16px;
+    border-radius:12px;
+    color:#e5e7eb;
+    border:1px solid rgba(56,189,248,0.3);
+    backdrop-filter: blur(10px);
+    font-size:12px;
+    display:none;
+  }
+  
+  #keyboard-hint.active {
+    display:block;
+  }
+  
+  #keyboard-hint h4 {
+    margin:0 0 8px 0;
+    color:#38bdf8;
+    font-size:13px;
+  }
+  
+  .key-row {
+    margin:4px 0;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  
+  .key {
+    background:#1e293b;
+    padding:2px 8px;
+    border-radius:4px;
+    border:1px solid #334155;
+    font-family:monospace;
+    min-width:30px;
+    text-align:center;
+  }
+  
+  #mission-log {
+    position:fixed;
+    right:20px;
+    bottom:20px;
+    width:300px;
+    max-height:200px;
+    background:rgba(15,23,42,0.9);
+    padding:12px;
+    border-radius:12px;
+    border:1px solid rgba(56,189,248,0.3);
+    backdrop-filter: blur(10px);
+    overflow-y:auto;
+  }
+  
+  #mission-log h4 {
+    margin:0 0 10px 0;
+    color:#38bdf8;
+    font-size:14px;
+  }
+  
+  .log-entry {
+    font-size:12px;
+    color:#94a3b8;
+    margin:4px 0;
+    padding:4px;
+    border-left:2px solid #3b82f6;
+    padding-left:8px;
+  }
+  
+  .log-entry.success {
+    border-left-color:#10b981;
+    color:#6ee7b7;
+  }
+  
+  .log-entry.warning {
+    border-left-color:#f59e0b;
+    color:#fbbf24;
+  }
+  
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+  
+  .pulsing {
+    animation: pulse 2s ease-in-out infinite;
+  }
+</style>
+</head>
+<body>
+
+<div id="ui">
+  <div class="mode-buttons">
+    <button id="explore" class="active">🔍 Explore</button>
+    <button id="drill">⚙️ Drill</button>
+    <button id="collect">🤖 Collect</button>
+    <button id="analyze">🔬 Analyze</button>
+  </div>
+  
+  <div id="stats">
+    <h3>Mission Status</h3>
+    <div class="stat-row">
+      <span class="stat-label">Mode:</span>
+      <span class="stat-value" id="mode-display">Explore</span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label">Battery:</span>
+      <span class="stat-value" id="battery-display">100%</span>
+    </div>
+    <div class="progress-bar">
+      <div class="progress-fill" id="battery-bar" style="width:100%"></div>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label">Samples:</span>
+      <span class="stat-value" id="samples-display">0/5</span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label">Rocks Mined:</span>
+      <span class="stat-value" id="rocks-display">0/8</span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label">Distance:</span>
+      <span class="stat-value" id="distance-display">0.0 m</span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label">Mission Time:</span>
+      <span class="stat-value" id="time-display">0:00</span>
+    </div>
+  </div>
+</div>
+
+<div id="controls">
+  <div id="auto-controls" style="display:flex; flex-direction:column; gap:8px;">
+    <button id="auto-mission">🚀 Start Auto Mission</button>
+    <button id="control-mode-toggle">🎮 Switch to Manual Control</button>
+  </div>
+  
+  <div id="manual-controls">
+    <div class="drive-pad">
+      <div></div>
+      <button id="forward" class="drive-btn">↑</button>
+      <div></div>
+      <button id="left" class="drive-btn">←</button>
+      <button id="stop" class="drive-btn">⏹</button>
+      <button id="right" class="drive-btn">→</button>
+      <div></div>
+      <button id="backward" class="drive-btn">↓</button>
+      <div></div>
+    </div>
+    <div class="speed-control">
+      <label>Speed:</label>
+      <input type="range" id="speed-slider" min="1" max="10" value="5">
+      <span id="speed-display" style="color:#38bdf8; font-weight:700; min-width:25px;">5</span>
+    </div>
+  </div>
+  
+  <button id="reset" class="danger">🔄 Reset Mission</button>
+</div>
+
+<div id="hint">
+  🎯 Click mode buttons to test rover systems<br>
+  <span style="color:#a78bfa;font-size:12px;">Press <strong>F</strong> anywhere to start/stop drill</span>
+</div>
+
+<!-- DRILL CONTROLS PANEL -->
+<div id="drill-controls-panel" style="
+  position:fixed; left:20px; bottom:220px;
+  background:rgba(15,23,42,0.95); padding:14px 16px;
+  border-radius:12px; border:1px solid rgba(255,140,0,0.5);
+  backdrop-filter:blur(10px); z-index:15; min-width:220px;
+  display:none;
+">
+  <div style="color:#ff8c00;font-weight:700;font-size:13px;margin-bottom:10px;letter-spacing:0.5px;">⛏️ DRILL CONTROLS</div>
+  <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+    <button id="drill-start-btn" style="
+      padding:8px 14px;border-radius:7px;border:2px solid #22c55e;
+      background:#15803d;color:#fff;cursor:pointer;font-weight:700;font-size:12px;
+      transition:all 0.2s;flex:1;
+    ">▶ Start</button>
+    <button id="drill-stop-btn" style="
+      padding:8px 14px;border-radius:7px;border:2px solid #ef4444;
+      background:#7f1d1d;color:#fff;cursor:pointer;font-weight:700;font-size:12px;
+      transition:all 0.2s;flex:1;
+    ">⏹ Stop</button>
+  </div>
+  <div style="display:flex;gap:8px;margin-bottom:10px;align-items:center;">
+    <button id="drill-speed-down" style="
+      width:38px;height:38px;border-radius:7px;border:2px solid #f59e0b;
+      background:#78350f;color:#fff;cursor:pointer;font-weight:700;font-size:18px;
+      transition:all 0.2s;
+    ">−</button>
+    <div style="flex:1;text-align:center;">
+      <div style="color:#94a3b8;font-size:11px;margin-bottom:2px;">DRILL SPEED</div>
+      <div id="drill-speed-display" style="color:#ff8c00;font-weight:700;font-size:20px;">5</div>
+    </div>
+    <button id="drill-speed-up" style="
+      width:38px;height:38px;border-radius:7px;border:2px solid #f59e0b;
+      background:#78350f;color:#fff;cursor:pointer;font-weight:700;font-size:18px;
+      transition:all 0.2s;
+    ">+</button>
+  </div>
+  <div style="background:#1e293b;border-radius:6px;padding:6px 10px;">
+    <div style="color:#64748b;font-size:10px;margin-bottom:4px;">TARGET</div>
+    <div id="drill-target-display" style="color:#e5e7eb;font-size:11px;font-weight:600;">No target</div>
+  </div>
+  <div style="background:#1e293b;border-radius:6px;padding:6px 10px;margin-top:6px;">
+    <div style="color:#64748b;font-size:10px;margin-bottom:2px;">STATUS</div>
+    <div id="drill-status-display" style="color:#fbbf24;font-size:11px;font-weight:600;">Idle</div>
+  </div>
+</div>
+
+<div id="keyboard-hint">
+  <h4>⌨️ Keyboard Controls</h4>
+  <div class="key-row"><span class="key">W</span> or <span class="key">↑</span> Forward</div>
+  <div class="key-row"><span class="key">S</span> or <span class="key">↓</span> Backward</div>
+  <div class="key-row"><span class="key">A</span> or <span class="key">←</span> Turn Left</div>
+  <div class="key-row"><span class="key">D</span> or <span class="key">→</span> Turn Right</div>
+  <div class="key-row"><span class="key">Space</span> Stop</div>
+  <div class="key-row"><span class="key">R</span> Reset Position</div>
+  <div class="key-row" style="margin-top:6px;border-top:1px solid #334155;padding-top:6px;"><span class="key" style="background:#7c3aed;border-color:#a78bfa;color:#fff;">F</span> Start / Stop Drill</div>
+</div>
+
+<div id="mission-log">
+  <h4>📋 Mission Log</h4>
+  <div id="log-content"></div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// Scene setup
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0a0e1a);
+scene.fog = new THREE.Fog(0x0a0e1a, 10, 80);
+
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth/window.innerHeight, 0.1, 1000);
+camera.position.set(8,6,8);
+
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(window.innerWidth,window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.05;
+controls.maxPolarAngle = Math.PI/2.2;
+controls.minDistance = 5;
+controls.maxDistance = 50;
+
+// Enhanced Lighting with Day/Night cycle
+const ambientLight = new THREE.AmbientLight(0x404060, 0.4);
+scene.add(ambientLight);
+
+const sunLight = new THREE.DirectionalLight(0xffd700, 1.2);
+sunLight.position.set(20, 30, 10);
+sunLight.castShadow = true;
+sunLight.shadow.camera.left = -30;
+sunLight.shadow.camera.right = 30;
+sunLight.shadow.camera.top = 30;
+sunLight.shadow.camera.bottom = -30;
+sunLight.shadow.mapSize.width = 2048;
+sunLight.shadow.mapSize.height = 2048;
+scene.add(sunLight);
+
+// Visual sun sphere
+const sunGeometry = new THREE.SphereGeometry(3, 32, 32);
+const sunMaterial = new THREE.MeshBasicMaterial({ 
+  color: 0xffd700, 
+  emissive: 0xffd700,
+  emissiveIntensity: 1
+});
+const sun = new THREE.Mesh(sunGeometry, sunMaterial);
+sun.position.copy(sunLight.position);
+scene.add(sun);
+
+// Add sun glow
+const glowGeometry = new THREE.SphereGeometry(4, 32, 32);
+const glowMaterial = new THREE.MeshBasicMaterial({
+  color: 0xffaa00,
+  transparent: true,
+  opacity: 0.3
+});
+const sunGlow = new THREE.Mesh(glowGeometry, glowMaterial);
+sunGlow.position.copy(sun.position);
+scene.add(sunGlow);
+
+const fillLight = new THREE.DirectionalLight(0x6b8cff, 0.3);
+fillLight.position.set(-10,5,-5);
+scene.add(fillLight);
+
+// Ground - larger terrain
+const groundGeo = new THREE.PlaneGeometry(100,100,50,50);
+const groundMat = new THREE.MeshStandardMaterial({
+  color:0x2d3748,
+  roughness:0.9,
+  metalness:0.1
+});
+const ground = new THREE.Mesh(groundGeo,groundMat);
+ground.rotation.x = -Math.PI/2;
+ground.receiveShadow = true;
+
+// Add some terrain variation
+const positionAttr = groundGeo.getAttribute('position');
+for(let i=0; i<positionAttr.count; i++){
+  const x = positionAttr.getX(i);
+  const y = positionAttr.getY(i);
+  const z = Math.sin(x*0.1) * Math.cos(y*0.1) * 0.3;
+  positionAttr.setZ(i, z);
+}
+positionAttr.needsUpdate = true;
+groundGeo.computeVertexNormals();
+
+scene.add(ground);
+
+// Grid
+const gridHelper = new THREE.GridHelper(100,50,0x38bdf8,0x1e293b);
+gridHelper.position.y = 0.01;
+scene.add(gridHelper);
+
+// DISTANT VOLCANO - Far in background
+const volcanoGroup = new THREE.Group();
+
+// Volcano mountain (cone shape)
+const volcanoGeo = new THREE.ConeGeometry(8, 15, 32);
+const volcanoMat = new THREE.MeshStandardMaterial({
+  color: 0x4a3520,
+  roughness: 0.95,
+  metalness: 0.1
+});
+const volcanoMesh = new THREE.Mesh(volcanoGeo, volcanoMat);
+volcanoMesh.position.y = 7.5;
+volcanoMesh.castShadow = true;
+volcanoGroup.add(volcanoMesh);
+
+// Lava glow at crater
+const craterGlowGeo = new THREE.CylinderGeometry(2, 1.5, 1, 32);
+const craterGlowMat = new THREE.MeshBasicMaterial({
+  color: 0xff4400,
+  emissive: 0xff4400,
+  emissiveIntensity: 2
+});
+const craterGlow = new THREE.Mesh(craterGlowGeo, craterGlowMat);
+craterGlow.position.y = 15.5;
+volcanoGroup.add(craterGlow);
+
+// Smoke/ash particles
+const smokeParticles = [];
+for(let i = 0; i < 30; i++) {
+  const smokeGeo = new THREE.SphereGeometry(0.5 + Math.random() * 0.5, 8, 8);
+  const smokeMat = new THREE.MeshBasicMaterial({
+    color: 0x555555,
+    transparent: true,
+    opacity: 0.3 + Math.random() * 0.3
+  });
+  const smoke = new THREE.Mesh(smokeGeo, smokeMat);
+  smoke.position.y = 15 + Math.random() * 5;
+  smoke.position.x = (Math.random() - 0.5) * 3;
+  smoke.position.z = (Math.random() - 0.5) * 3;
+  smoke.userData.velocity = Math.random() * 0.02 + 0.01;
+  smoke.userData.drift = (Math.random() - 0.5) * 0.01;
+  volcanoGroup.add(smoke);
+  smokeParticles.push(smoke);
+}
+
+// Lava particles
+const lavaParticles = [];
+for(let i = 0; i < 15; i++) {
+  const lavaGeo = new THREE.SphereGeometry(0.3, 8, 8);
+  const lavaMat = new THREE.MeshBasicMaterial({
+    color: 0xff6600,
+    emissive: 0xff3300,
+    emissiveIntensity: 1
+  });
+  const lava = new THREE.Mesh(lavaGeo, lavaMat);
+  lava.position.y = 15;
+  lava.position.x = (Math.random() - 0.5) * 2;
+  lava.position.z = (Math.random() - 0.5) * 2;
+  lava.userData.velocity = Math.random() * 0.1 + 0.05;
+  lava.userData.arc = (Math.random() - 0.5) * 0.05;
+  volcanoGroup.add(lava);
+  lavaParticles.push(lava);
+}
+
+// Position volcano far away
+volcanoGroup.position.set(-45, 0, -45);
+volcanoGroup.scale.set(1.5, 1.5, 1.5);
+scene.add(volcanoGroup);
+
+// Add orange volcano glow light
+const volcanoLight = new THREE.PointLight(0xff4400, 2, 50);
+volcanoLight.position.set(-45, 15, -45);
+scene.add(volcanoLight);
+
+// MOUNTAINS with ROCKS to mine
+const mountains = [];
+const rocks = [];
+let rocksMined = 0;
+
+function createMountain(x, z, hasRocks = false) {
+  const mountainGroup = new THREE.Group();
+  
+  // Pre-compute dimensions so geometry and userData match
+  const mRadius = 4 + Math.random() * 2;
+  const mHeight = 6 + Math.random() * 4;
+  
+  // Main mountain body - porous rocky surface with jagged segments
+  const mountainGeo = new THREE.ConeGeometry(mRadius, mHeight, 10);
+  const mountainMat = new THREE.MeshStandardMaterial({
+    color: 0x5a5a5a,
+    roughness: 0.9,
+    metalness: 0.2
+  });
+  const mountain = new THREE.Mesh(mountainGeo, mountainMat);
+  mountain.position.y = mHeight / 2;
+  mountain.castShadow = true;
+  mountain.receiveShadow = true;
+  mountainGroup.add(mountain);
+
+  mountain.userData = {
+    isMountain: true,
+    radius: mRadius,
+    height: mHeight
+  };
+
+  
+  // Add some smaller rocks around base
+  for(let i = 0; i < 3; i++) {
+    const rockGeo = new THREE.DodecahedronGeometry(0.5 + Math.random() * 0.5);
+    const rockMat = new THREE.MeshStandardMaterial({
+      color: 0x666666,
+      roughness: 0.95
+    });
+    const rock = new THREE.Mesh(rockGeo, rockMat);
+    rock.position.x = (Math.random() - 0.5) * 4;
+    rock.position.z = (Math.random() - 0.5) * 4;
+    rock.position.y = 0.3;
+    rock.rotation.set(Math.random(), Math.random(), Math.random());
+    rock.castShadow = true;
+    mountainGroup.add(rock);
+  }
+  
+  // Mineable rocks - bright and glowing
+  if(hasRocks) {
+    const numRocks = 2;
+    for(let i = 0; i < numRocks; i++) {
+      const rockGroup = new THREE.Group();
+      
+      const mineralGeo = new THREE.OctahedronGeometry(0.8);
+      const mineralMat = new THREE.MeshStandardMaterial({
+        color: 0x00ffff,
+        emissive: 0x00cccc,
+        emissiveIntensity: 0.5,
+        roughness: 0.3,
+        metalness: 0.7
+      });
+      const mineral = new THREE.Mesh(mineralGeo, mineralMat);
+      mineral.castShadow = true;
+      rockGroup.add(mineral);
+      
+      // Glow effect
+      const glowGeo = new THREE.SphereGeometry(1.2, 16, 16);
+      const glowMat = new THREE.MeshBasicMaterial({
+        color: 0x00ffff,
+        transparent: true,
+        opacity: 0.2
+      });
+      const glow = new THREE.Mesh(glowGeo, glowMat);
+      rockGroup.add(glow);
+      
+      const angle = (i / numRocks) * Math.PI * 2;
+      const radius = 3;
+      rockGroup.position.x = Math.cos(angle) * radius;
+      rockGroup.position.z = Math.sin(angle) * radius;
+      rockGroup.position.y = mountain.position.y - 1;
+      rockGroup.rotation.y = Math.random() * Math.PI;
+      
+      mountainGroup.add(rockGroup);
+      
+      rocks.push({
+        group: rockGroup,
+        pos: { 
+          x: x + rockGroup.position.x, 
+          z: z + rockGroup.position.z 
+        },
+        mined: false,
+        parentMountain: mountainGroup
+      });
+    }
+  }
+  
+  mountainGroup.position.set(x, 0, z);
+  // Store climb data on the group so getMountainHeightAt works
+  mountainGroup.userData.radius = mRadius;
+  mountainGroup.userData.height = mHeight;
+  scene.add(mountainGroup);
+  mountains.push(mountainGroup);
+  
+  return mountainGroup;
+}
+
+// Create 4 mountains with mineable rocks around the terrain
+createMountain(15, 15, true);
+createMountain(-18, 12, true);
+createMountain(20, -15, true);
+createMountain(-15, -18, true);
+
+// Create some decorative mountains without rocks
+createMountain(25, 5, false);
+createMountain(-25, -8, false);
+createMountain(10, -25, false);
+
+// Sample collection points (original functionality)
+const samples = [];
+const samplePositions = [
+  {x:5, z:5}, {x:-6, z:8}, {x:10, z:-5}, {x:-8, z:-6}, {x:3, z:-10}
+];
+
+samplePositions.forEach((pos,i)=>{
+  const sampleGroup = new THREE.Group();
+  
+  const baseGeo = new THREE.CylinderGeometry(0.4,0.5,0.3,8);
+  const baseMat = new THREE.MeshStandardMaterial({color:0x4a5568,metalness:0.8,roughness:0.2});
+  const base = new THREE.Mesh(baseGeo,baseMat);
+  base.castShadow = true;
+  sampleGroup.add(base);
+  
+  const crystalGeo = new THREE.OctahedronGeometry(0.5);
+  const crystalMat = new THREE.MeshStandardMaterial({
+    color:0x38bdf8,
+    emissive:0x1e40af,
+    emissiveIntensity:0.5,
+    metalness:0.9,
+    roughness:0.1,
+    transparent:true,
+    opacity:0.9
+  });
+  const crystal = new THREE.Mesh(crystalGeo,crystalMat);
+  crystal.position.y = 0.6;
+  crystal.rotation.x = Math.PI/4;
+  sampleGroup.add(crystal);
+  
+  sampleGroup.position.set(pos.x, 0, pos.z);
+  scene.add(sampleGroup);
+  
+  samples.push({group:sampleGroup, collected:false, pos:pos, crystal:crystal});
+});
+
+// Rover construction - Mars Rover Style (Curiosity/Perseverance inspired)
+const rover = new THREE.Group();
+
+// === CHASSIS / BODY ===
+const bodyGeo = new THREE.BoxGeometry(2.2, 0.5, 3.0);
+const bodyMat = new THREE.MeshStandardMaterial({color:0xc8a96e, metalness:0.5, roughness:0.6});
+const body = new THREE.Mesh(bodyGeo, bodyMat);
+body.position.y = 1.1;
+body.castShadow = true;
+rover.add(body);
+
+// Body top plate (lighter color)
+const topPlateGeo = new THREE.BoxGeometry(2.0, 0.08, 2.8);
+const topPlateMat = new THREE.MeshStandardMaterial({color:0xd4b483, metalness:0.3, roughness:0.7});
+const topPlate = new THREE.Mesh(topPlateGeo, topPlateMat);
+topPlate.position.y = 1.37;
+rover.add(topPlate);
+
+// Body side panels (aluminum grey)
+for(let side of [-1, 1]) {
+  const sideGeo = new THREE.BoxGeometry(0.08, 0.5, 2.8);
+  const sideMat = new THREE.MeshStandardMaterial({color:0x8899aa, metalness:0.7, roughness:0.3});
+  const sidePanel = new THREE.Mesh(sideGeo, sideMat);
+  sidePanel.position.set(side * 1.14, 1.1, 0);
+  rover.add(sidePanel);
+}
+
+// === RTG / POWER PACK (rear) ===
+const rtgGeo = new THREE.CylinderGeometry(0.25, 0.25, 1.2, 12);
+const rtgMat = new THREE.MeshStandardMaterial({color:0x556677, metalness:0.8, roughness:0.3});
+const rtg = new THREE.Mesh(rtgGeo, rtgMat);
+rtg.position.set(0, 1.2, -1.7);
+rtg.rotation.x = Math.PI / 2;
+rover.add(rtg);
+
+// RTG fins
+for(let i = 0; i < 6; i++) {
+  const finGeo = new THREE.BoxGeometry(0.6, 0.04, 0.3);
+  const finMat = new THREE.MeshStandardMaterial({color:0x445566, metalness:0.9});
+  const fin = new THREE.Mesh(finGeo, finMat);
+  fin.position.set(0, 1.2, -1.7);
+  fin.rotation.z = (i / 6) * Math.PI * 2;
+  fin.position.x += Math.cos((i/6)*Math.PI*2) * 0.3;
+  fin.position.y += Math.sin((i/6)*Math.PI*2) * 0.3;
+  rover.add(fin);
+}
+
+// === MAST (camera tower) ===
+const mastGeo = new THREE.CylinderGeometry(0.06, 0.08, 1.4, 8);
+const mastMat = new THREE.MeshStandardMaterial({color:0x99aaaa, metalness:0.7, roughness:0.4});
+const mast = new THREE.Mesh(mastGeo, mastMat);
+mast.position.set(0, 2.15, 0.5);
+mast.castShadow = true;
+rover.add(mast);
+
+// Mast head (camera box)
+const mastHeadGeo = new THREE.BoxGeometry(0.4, 0.3, 0.3);
+const mastHeadMat = new THREE.MeshStandardMaterial({color:0x445566, metalness:0.8, roughness:0.3});
+const cam = new THREE.Mesh(mastHeadGeo, mastHeadMat);
+cam.position.set(0, 2.95, 0.5);
+rover.add(cam);
+
+// Camera lenses (two eyes like Perseverance)
+for(let side of [-0.12, 0.12]) {
+  const lensGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.08, 12);
+  const lensMat = new THREE.MeshStandardMaterial({color:0x001133, metalness:1, roughness:0.0, emissive:0x003366, emissiveIntensity:0.3});
+  const lens = new THREE.Mesh(lensGeo, lensMat);
+  lens.position.set(side, 2.95, 0.65);
+  lens.rotation.x = Math.PI / 2;
+  rover.add(lens);
+}
+
+// === SOLAR PANELS (angled wing style) ===
+const panelGeo = new THREE.BoxGeometry(2.6, 0.04, 1.1);
+const panelMat = new THREE.MeshStandardMaterial({
+  color:0x1a2a5a, emissive:0x1e40af, emissiveIntensity:0,
+  metalness:0.9, roughness:0.1
+});
+const panelL = new THREE.Mesh(panelGeo, panelMat);
+panelL.position.set(-1.5, 1.45, 0.2);
+panelL.rotation.z = -0.25;
+panelL.castShadow = true;
+rover.add(panelL);
+
+const panelRMat = new THREE.MeshStandardMaterial({
+  color:0x1a2a5a, emissive:0x1e40af, emissiveIntensity:0,
+  metalness:0.9, roughness:0.1
+});
+const panelR = new THREE.Mesh(panelGeo, panelRMat);
+panelR.position.set(1.5, 1.45, 0.2);
+panelR.rotation.z = 0.25;
+panelR.castShadow = true;
+rover.add(panelR);
+
+// Solar panel grid lines
+for(let row = -2; row <= 2; row++) {
+  for(let side of [-1.5, 1.5]) {
+    const lineGeo = new THREE.BoxGeometry(2.5, 0.01, 0.02);
+    const lineMat = new THREE.MeshBasicMaterial({color:0x2244aa});
+    const line = new THREE.Mesh(lineGeo, lineMat);
+    line.position.set(side, 1.47, row * 0.22);
+    rover.add(line);
+  }
+}
+
+// ============================================================
+// === ARTICULATED IDD DRILL ARM (5-DOF, fully animated) ===
+// ============================================================
+const armMetalMat = new THREE.MeshStandardMaterial({color:0x889aaa, metalness:0.9, roughness:0.25});
+const jointMat    = new THREE.MeshStandardMaterial({color:0x334455, metalness:0.95, roughness:0.1});
+const drillBitMat = new THREE.MeshStandardMaterial({color:0xccbb00, metalness:1.0, roughness:0.05});
+
+function makeTube(len, r=0.055) {
+  const g = new THREE.CylinderGeometry(r, r*0.85, len, 10);
+  return new THREE.Mesh(g, armMetalMat);
+}
+function makeJoint(r=0.085) {
+  return new THREE.Mesh(new THREE.SphereGeometry(r, 12, 12), jointMat);
+}
+
+// IDD shoulder – mounts on chassis right side
+const iddRoot = new THREE.Group();
+iddRoot.position.set(1.15, 1.05, 1.2);
+rover.add(iddRoot);
+iddRoot.add(makeJoint(0.10));
+
+// Segment 1 – upper arm
+const seg1 = new THREE.Group();
+seg1.rotation.z = -0.45;
+iddRoot.add(seg1);
+const seg1Mesh = makeTube(0.88, 0.065);
+seg1Mesh.position.y = 0.44;
+seg1.add(seg1Mesh);
+
+const elbow = new THREE.Group();
+elbow.position.y = 0.88;
+seg1.add(elbow);
+elbow.add(makeJoint(0.08));
+
+// Segment 2 – forearm
+const seg2 = new THREE.Group();
+seg2.rotation.z = 0.55;
+elbow.add(seg2);
+const seg2Mesh = makeTube(0.72, 0.052);
+seg2Mesh.position.y = 0.36;
+seg2.add(seg2Mesh);
+
+const wrist = new THREE.Group();
+wrist.position.y = 0.72;
+seg2.add(wrist);
+wrist.add(makeJoint(0.07));
+
+// Turret group
+const turretGroup = new THREE.Group();
+turretGroup.rotation.z = 1.15;
+wrist.add(turretGroup);
+const turretMesh = new THREE.Mesh(
+  new THREE.BoxGeometry(0.36, 0.36, 0.28),
+  new THREE.MeshStandardMaterial({color:0x445566, metalness:0.85})
+);
+turretGroup.add(turretMesh);
+
+// ---- DRILL BIT (ultra-realistic – spins during drilling) ----
+// Based on real Perseverance rotary-percussive drill (RAD)
+const drill = new THREE.Group();
+drill.position.set(0, 0.20, 0.10);
+turretGroup.add(drill);
+
+// === Main shank body – tapered steel tube ===
+const shankMat = new THREE.MeshStandardMaterial({
+  color: 0xb8a030, metalness: 1.0, roughness: 0.08,
+  envMapIntensity: 1.0
+});
+const shank = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.055, 0.042, 0.80, 16),
+  shankMat
+);
+shank.position.y = 0.40;
+drill.add(shank);
+
+// === Chuck collar (where bit meets drive motor) ===
+const chuckMat = new THREE.MeshStandardMaterial({ color: 0x334455, metalness: 0.95, roughness: 0.05 });
+const chuck = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.13, 16), chuckMat);
+chuck.position.y = 0.065;
+drill.add(chuck);
+// Chuck grip grooves
+for (let g = 0; g < 6; g++) {
+  const grv = new THREE.Mesh(
+    new THREE.TorusGeometry(0.075, 0.008, 6, 16),
+    new THREE.MeshStandardMaterial({ color: 0x223344, metalness: 0.9 })
+  );
+  grv.rotation.x = Math.PI / 2;
+  grv.position.y = 0.02 + g * 0.018;
+  drill.add(grv);
+}
+
+// === 3 helical flute channels cut into shank ===
+// Each flute = series of thin curved fins rotating around Y as they go up
+const fluteMat = new THREE.MeshStandardMaterial({ color: 0x7a6600, metalness: 0.85, roughness: 0.3 });
+const NUM_FLUTES = 3;
+const FLUTE_SEGS = 20;
+for (let f = 0; f < NUM_FLUTES; f++) {
+  const baseAngle = (f / NUM_FLUTES) * Math.PI * 2;
+  for (let s = 0; s < FLUTE_SEGS; s++) {
+    const t = s / FLUTE_SEGS;
+    const helixAngle = baseAngle + t * Math.PI * 4; // 2 full turns up the shank
+    const yPos = 0.10 + t * 0.68;
+    const fm = new THREE.Mesh(
+      new THREE.BoxGeometry(0.018, 0.042, 0.018),
+      fluteMat
+    );
+    const r = 0.057;
+    fm.position.set(Math.cos(helixAngle) * r, yPos, Math.sin(helixAngle) * r);
+    fm.rotation.y = -helixAngle;
+    drill.add(fm);
+  }
+}
+
+// === 3 land surfaces between flutes (polished high spots) ===
+const landMat = new THREE.MeshStandardMaterial({ color: 0xddcc44, metalness: 1.0, roughness: 0.04 });
+for (let l = 0; l < NUM_FLUTES; l++) {
+  const landAngle = ((l + 0.5) / NUM_FLUTES) * Math.PI * 2;
+  const landGeo = new THREE.CylinderGeometry(0.056, 0.043, 0.76, 6, 1, true,
+    landAngle - 0.3, 0.6);
+  const land = new THREE.Mesh(landGeo, landMat);
+  land.position.y = 0.40;
+  drill.add(land);
+}
+
+// === Pilot tip / crown (carbide insert) ===
+// Real drill has asymmetric cross-shaped carbide tip
+const carbideMat = new THREE.MeshStandardMaterial({ color: 0x888888, metalness: 0.6, roughness: 0.1 });
+// Main cone tip
+const tipCone = new THREE.Mesh(
+  new THREE.ConeGeometry(0.044, 0.18, 12),
+  carbideMat
+);
+tipCone.position.y = -0.09;
+drill.add(tipCone);
+// Carbide inserts – 4 cutting edges on the face
+for (let c = 0; c < 4; c++) {
+  const ca = (c / 4) * Math.PI * 2;
+  const insert = new THREE.Mesh(
+    new THREE.BoxGeometry(0.015, 0.09, 0.032),
+    new THREE.MeshStandardMaterial({ color: 0x444444, metalness: 0.5, roughness: 0.1 })
+  );
+  insert.position.set(Math.cos(ca) * 0.022, -0.11, Math.sin(ca) * 0.022);
+  insert.rotation.y = ca;
+  insert.rotation.z = 0.3;
+  drill.add(insert);
+}
+// Tip cap (flat face)
+drill.add(new THREE.Mesh(
+  new THREE.CircleGeometry(0.044, 12),
+  carbideMat
+));
+
+// === Wear band (coloured marker ring ~1/3 up shank) ===
+const wearBand = new THREE.Mesh(
+  new THREE.TorusGeometry(0.058, 0.012, 8, 24),
+  new THREE.MeshStandardMaterial({ color: 0xff4400, metalness: 0.6, roughness: 0.3, emissive: 0x441100, emissiveIntensity: 0.3 })
+);
+wearBand.rotation.x = Math.PI / 2;
+wearBand.position.y = 0.26;
+drill.add(wearBand);
+
+// === Dust discharge port holes (2 spiral channels) ===
+for (let p = 0; p < 6; p++) {
+  const pa = (p / 6) * Math.PI * 2;
+  const port = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.008, 0.008, 0.03, 6),
+    new THREE.MeshStandardMaterial({ color: 0x222222, metalness: 0.4 })
+  );
+  port.position.set(Math.cos(pa) * 0.052, 0.45 + p * 0.04, Math.sin(pa) * 0.052);
+  port.rotation.z = Math.PI / 2;
+  port.rotation.y = pa;
+  drill.add(port);
+}
+
+// ---- dust + spark particles ----
+const drillDustParticles = [];
+for (let i = 0; i < 50; i++) {
+  const dm = new THREE.MeshBasicMaterial({color:0xaa8855, transparent:true, opacity:0});
+  const dp = new THREE.Mesh(new THREE.SphereGeometry(0.022+Math.random()*0.03, 5, 5), dm);
+  dp.visible = false;
+  scene.add(dp);
+  drillDustParticles.push({mesh:dp, vel:new THREE.Vector3(), life:0, maxLife:0});
+}
+const sparkParticles = [];
+for (let i = 0; i < 25; i++) {
+  const sm = new THREE.MeshBasicMaterial({color:0xffaa00, transparent:true, opacity:0});
+  const sp = new THREE.Mesh(new THREE.SphereGeometry(0.018, 4, 4), sm);
+  sp.visible = false;
+  scene.add(sp);
+  sparkParticles.push({mesh:sp, vel:new THREE.Vector3(), life:0, maxLife:0});
+}
+
+// Drill spotlight (illuminates hole during drilling)
+const drillLight = new THREE.PointLight(0xff9900, 0, 2.5);
+scene.add(drillLight);
+
+// Drill animation state machine
+const drillAnimState = {
+  active: false,
+  phase: 'idle',   // idle | descend | drilling | retract
+  timer: 0,
+  tipWorldPos: new THREE.Vector3()
+};
+
+// Store arm rest poses
+const armRestPose = { seg1z:-0.45, seg2z:0.55, turretZ:1.15 };
+
+// ============================================================
+// === ROAD ROLLER DRUM WHEELS ===
+// Large heavy steel drum cylinders like a road roller / compactor
+// ============================================================
+function buildRealisticWheel(sideSign) {
+  const wg = new THREE.Group();
+  const WR = 0.44; // drum radius
+  const WW = 0.30; // drum width
+
+  // Main steel drum body
+  const drumMat = new THREE.MeshStandardMaterial({
+    color: 0x8a9aaa, metalness: 0.88, roughness: 0.35
+  });
+  const drumMesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(WR, WR, WW, 40, 1, false),
+    drumMat
+  );
+  drumMesh.rotation.z = Math.PI / 2;
+  wg.add(drumMesh);
+
+  // Drum end caps (flat steel discs)
+  const capMat = new THREE.MeshStandardMaterial({
+    color: 0x99aabb, metalness: 0.9, roughness: 0.2
+  });
+  for (let s of [-1, 1]) {
+    const cap = new THREE.Mesh(
+      new THREE.CircleGeometry(WR, 40),
+      capMat
+    );
+    cap.rotation.y = Math.PI / 2;
+    cap.position.x = s * (WW / 2 + 0.001);
+    wg.add(cap);
+  }
+
+  // Drum rim rings (raised steel flanges at each edge)
+  const rimMat = new THREE.MeshStandardMaterial({
+    color: 0xb0bfcc, metalness: 0.95, roughness: 0.15
+  });
+  for (let s of [-1, 1]) {
+    const rim = new THREE.Mesh(
+      new THREE.CylinderGeometry(WR + 0.025, WR + 0.025, 0.03, 40),
+      rimMat
+    );
+    rim.rotation.z = Math.PI / 2;
+    rim.position.x = s * (WW / 2 - 0.015);
+    wg.add(rim);
+  }
+
+  // 12 longitudinal weld seam lines along the drum surface
+  const weldMat = new THREE.MeshStandardMaterial({
+    color: 0x5a6a7a, metalness: 0.7, roughness: 0.6
+  });
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const seam = new THREE.Mesh(
+      new THREE.BoxGeometry(WW + 0.01, 0.012, 0.012),
+      weldMat
+    );
+    seam.rotation.y = Math.PI / 2;
+    seam.position.set(0, Math.sin(a) * (WR + 0.006), Math.cos(a) * (WR + 0.006));
+    seam.rotation.z = a + Math.PI / 2;
+    seam.rotation.x = Math.PI / 2;
+    wg.add(seam);
+  }
+
+  // Hub axle tube through center
+  const axleMat = new THREE.MeshStandardMaterial({
+    color: 0x445566, metalness: 1.0, roughness: 0.08
+  });
+  const axle = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.07, 0.07, WW + 0.18, 12),
+    axleMat
+  );
+  axle.rotation.z = Math.PI / 2;
+  wg.add(axle);
+
+  // 8 radial hub spokes (thick, like real heavy compactor)
+  const spokeMat = new THREE.MeshStandardMaterial({
+    color: 0x778899, metalness: 0.9, roughness: 0.2
+  });
+  for (let i = 0; i < 8; i++) {
+    const sa = (i / 8) * Math.PI * 2;
+    for (let s of [-0.35, 0.35]) {
+      const spoke = new THREE.Mesh(
+        new THREE.BoxGeometry(0.025, WR * 0.82, 0.025),
+        spokeMat
+      );
+      spoke.position.set(s, Math.sin(sa) * WR * 0.41, Math.cos(sa) * WR * 0.41);
+      spoke.rotation.z = sa + Math.PI / 2;
+      spoke.rotation.x = Math.PI / 2;
+      wg.add(spoke);
+    }
+  }
+
+  // Hub end caps with color coding (left=red, right=blue like NASA)
+  for (let s of [-1, 1]) {
+    const capCol = (sideSign * s > 0) ? 0x3355aa : 0xaa2233;
+    const hubCap = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.065, 0.065, 0.025, 12),
+      new THREE.MeshStandardMaterial({ color: capCol, metalness: 0.7, roughness: 0.3 })
+    );
+    hubCap.rotation.z = Math.PI / 2;
+    hubCap.position.x = s * (WW / 2 + 0.015);
+    wg.add(hubCap);
+  }
+
+  // 6 hub bolts
+  const boltMat = new THREE.MeshStandardMaterial({ color: 0x99aacc, metalness: 1, roughness: 0.08 });
+  for (let i = 0; i < 6; i++) {
+    const ba = (i / 6) * Math.PI * 2;
+    const bolt = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.012, 0.012, WW + 0.22, 6),
+      boltMat
+    );
+    bolt.rotation.z = Math.PI / 2;
+    bolt.position.set(0, Math.sin(ba) * 0.055, Math.cos(ba) * 0.055);
+    wg.add(bolt);
+  }
+
+  wg.castShadow = true;
+  return wg;
+}
+
+// ---- Rocker-bogie tube helper ----
+const suspMat = new THREE.MeshStandardMaterial({color:0x7a8899, metalness:0.88, roughness:0.28});
+function addTubeAbs(x1,y1,z1,x2,y2,z2,r=0.042) {
+  const dx=x2-x1,dy=y2-y1,dz=z2-z1;
+  const len=Math.sqrt(dx*dx+dy*dy+dz*dz);
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,8), suspMat);
+  m.position.set((x1+x2)/2,(y1+y2)/2,(z1+z2)/2);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), new THREE.Vector3(dx,dy,dz).normalize());
+  rover.add(m);
+}
+function addJointSphere(x,y,z,r=0.068) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r,10,10),
+    new THREE.MeshStandardMaterial({color:0x99aabb, metalness:0.9}));
+  m.position.set(x,y,z);
+  rover.add(m);
+}
+
+// Build both sides of rocker-bogie
+for (let sx of [-1,1]) {
+  const X = sx * 1.35;
+  const XW = sx * 1.42; // wheel outer x
+
+  // Front bogie arm: front axle → mid axle pivot
+  addTubeAbs(X, 0.75,  1.15,  X, 0.65, 0.0);
+  // Rear rocker arm: mid axle pivot → rear axle
+  addTubeAbs(X, 0.65,  0.0,   X, 0.75,-1.15);
+  // Rocker link to body: mid pivot up to chassis
+  addTubeAbs(X, 0.65,  0.0,   X, 1.00, 0.0);
+  // Differential pivot bar (top of rocker to body centre)
+  addTubeAbs(X, 1.00,  0.0,   0, 1.10, 0.0);
+  // Steering knuckle verticals
+  addTubeAbs(X, 0.75,  1.15,  XW, 0.42, 1.15);
+  addTubeAbs(X, 0.75, -1.15,  XW, 0.42,-1.15);
+  addTubeAbs(X, 0.65,  0.0,   XW, 0.42, 0.0);
+
+  // Joint spheres at pivots
+  addJointSphere(X, 0.75,  1.15);
+  addJointSphere(X, 0.65,  0.0);
+  addJointSphere(X, 0.75, -1.15);
+  addJointSphere(X, 1.00,  0.0);
+}
+
+// 6 wheels
+const wheels = [];
+const wheelDefs = [
+  {x:-1.42,y:0.42,z: 1.15,s:-1}, {x: 1.42,y:0.42,z: 1.15,s: 1},
+  {x:-1.42,y:0.42,z: 0.0, s:-1}, {x: 1.42,y:0.42,z: 0.0, s: 1},
+  {x:-1.42,y:0.42,z:-1.15,s:-1}, {x: 1.42,y:0.42,z:-1.15,s: 1},
+];
+wheelDefs.forEach(({x,y,z,s}) => {
+  const w = buildRealisticWheel(s);
+  w.position.set(x,y,z);
+  rover.add(w);
+  wheels.push(w);
+});
+
+// === COLLECTION SCOOP ===
+const clawBase = new THREE.Group();
+const clawArmMat2 = new THREE.MeshStandardMaterial({color:0x778899, metalness:0.8, roughness:0.3});
+const clawArmMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,0.8,8), clawArmMat2);
+clawBase.add(clawArmMesh);
+const scoopMesh = new THREE.Mesh(
+  new THREE.SphereGeometry(0.2,8,8,0,Math.PI,0,Math.PI/2),
+  new THREE.MeshStandardMaterial({color:0x889988, metalness:0.6, roughness:0.4})
+);
+scoopMesh.position.y = 0.4;
+clawBase.add(scoopMesh);
+clawBase.position.set(-1.15, 1.0, 1.3);
+clawBase.rotation.z = Math.PI/2;
+rover.add(clawBase);
+
+// === ANALYSIS INSTRUMENT ===
+const lensGeo = new THREE.CylinderGeometry(0.18, 0.14, 0.15, 16);
+const lensMat = new THREE.MeshStandardMaterial({
+  color:0x6366f1, emissive:0x4f46e5, emissiveIntensity:0.5,
+  metalness:0.9, transparent:true, opacity:0.8
+});
+const lens = new THREE.Mesh(lensGeo, lensMat);
+lens.position.set(0, 1.1, -1.45);
+lens.rotation.x = Math.PI/2;
+rover.add(lens);
+
+// === ROVER LIGHTS (headlights + warning light) ===
+// Front headlights
+const headlightMat = new THREE.MeshStandardMaterial({
+  color:0xffffff, emissive:0xffffff, emissiveIntensity:2.0
+});
+
+for(let side of [-0.6, 0.6]) {
+  const headGeo = new THREE.SphereGeometry(0.1, 8, 8);
+  const headlight = new THREE.Mesh(headGeo, headlightMat);
+  headlight.position.set(side, 1.1, 1.55);
+  rover.add(headlight);
+}
+
+// Three.js PointLights attached to rover (headlights)
+const roverLightL = new THREE.SpotLight(0xffffff, 3, 15, Math.PI/8, 0.3);
+roverLightL.position.set(-0.6, 1.1, 1.55);
+rover.add(roverLightL);
+rover.add(roverLightL.target);
+roverLightL.target.position.set(-0.6, 0, 4);
+
+const roverLightR = new THREE.SpotLight(0xffffff, 3, 15, Math.PI/8, 0.3);
+roverLightR.position.set(0.6, 1.1, 1.55);
+rover.add(roverLightR);
+rover.add(roverLightR.target);
+roverLightR.target.position.set(0.6, 0, 4);
+
+// Ambient halo light around the rover (so it's always visible)
+const roverAmbient = new THREE.PointLight(0x4466ff, 1.5, 6);
+roverAmbient.position.set(0, 1.5, 0);
+rover.add(roverAmbient);
+
+// Warning light on top (blinking orange)
+const warnLightGeo = new THREE.SphereGeometry(0.1, 8, 8);
+const warnLightMat = new THREE.MeshStandardMaterial({
+  color:0xff6600, emissive:0xff4400, emissiveIntensity:2.0
+});
+const warnLight = new THREE.Mesh(warnLightGeo, warnLightMat);
+warnLight.position.set(0, 3.1, 0.5);
+rover.add(warnLight);
+
+const roverWarnPointLight = new THREE.PointLight(0xff4400, 1.0, 4);
+roverWarnPointLight.position.set(0, 3.1, 0.5);
+rover.add(roverWarnPointLight);
+
+// Antenna
+const antennaGeo = new THREE.CylinderGeometry(0.025, 0.025, 1.0, 6);
+const antennaMat = new THREE.MeshStandardMaterial({color:0xcccccc, metalness:0.9});
+const antenna = new THREE.Mesh(antennaGeo, antennaMat);
+antenna.position.set(-0.5, 2.1, -0.3);
+rover.add(antenna);
+
+// Antenna dish
+const dishGeo = new THREE.SphereGeometry(0.25, 12, 12, 0, Math.PI*2, 0, Math.PI/3);
+const dishMat = new THREE.MeshStandardMaterial({color:0xaaaaaa, metalness:0.8, roughness:0.2, side:THREE.DoubleSide});
+const dish = new THREE.Mesh(dishGeo, dishMat);
+dish.position.set(-0.5, 2.65, -0.3);
+dish.rotation.x = -Math.PI/4;
+rover.add(dish);
+
+// Reference variables for compatibility
+const leftTreads = new THREE.Group();
+const rightTreads = new THREE.Group();
+rover.add(leftTreads);
+rover.add(rightTreads);
+
+rover.position.y = 0;
+scene.add(rover);
+
+// Status tracking
+let mode = 'explore';
+let battery = 100;
+let samplesCollected = 0;
+let distance = 0;
+let missionTime = 0;
+let autoMissionActive = false;
+let currentTargetIndex = 0;
+function getMountainHeightAt(x, z) {
+  let maxHeight = 0;
+  mountains.forEach(m => {
+    const dx = x - m.position.x;
+    const dz = z - m.position.z;
+    const dist = Math.sqrt(dx * dx + dz * dz);
+    const radius = m.userData.radius || 5;
+    const height = m.userData.height || 8;
+    if (dist < radius) {
+      // Smooth cosine profile — steeper near base, gentler near peak
+      const t = dist / radius; // 0=peak, 1=base
+      const h = height * 0.5 * (1 + Math.cos(t * Math.PI));
+      maxHeight = Math.max(maxHeight, h);
+    }
+  });
+  return maxHeight;
+}
+
+// Returns the surface normal Y-slope gradient at a point (for tilt calculation)
+function getTerrainGradient(x, z) {
+  const eps = 0.15;
+  const hx0 = getMountainHeightAt(x - eps, z);
+  const hx1 = getMountainHeightAt(x + eps, z);
+  const hz0 = getMountainHeightAt(x, z - eps);
+  const hz1 = getMountainHeightAt(x, z + eps);
+  return {
+    gx: (hx1 - hx0) / (2 * eps),
+    gz: (hz1 - hz0) / (2 * eps)
+  };
+}
+
+function isMountainBlocked(x, z) {
+  return false; // rover can climb everywhere
+}
+
+function isSlopeTooSteep(currentY, targetY) {
+  return false; // no hard limit — speed reduces naturally on steep slopes
+}
+
+// Smooth pitch/roll targets for terrain tilt (separate from heading yaw)
+let _smoothPitch = 0;
+let _smoothRoll  = 0;
+
+function updateRoverTilt(delta) {
+  const heading = rover.userData.heading || 0;
+  const grad = getTerrainGradient(rover.position.x, rover.position.z);
+
+  // Pitch: slope in the direction the rover is facing
+  const facingX = Math.sin(heading);
+  const facingZ = Math.cos(heading);
+  const pitchSlope = grad.gx * facingX + grad.gz * facingZ;
+  const targetPitch = -Math.atan(pitchSlope) * 0.85;
+
+  // Roll: slope perpendicular to facing
+  const sideX =  Math.cos(heading);
+  const sideZ = -Math.sin(heading);
+  const rollSlope = grad.gx * sideX + grad.gz * sideZ;
+  const targetRoll = Math.atan(rollSlope) * 0.55;
+
+  // Smooth toward target angles
+  const lerpRate = Math.min(1, delta * 5);
+  _smoothPitch += (targetPitch - _smoothPitch) * lerpRate;
+  _smoothRoll  += (targetRoll  - _smoothRoll)  * lerpRate;
+
+  // Apply: yaw (heading), then pitch and roll from terrain gradient
+  rover.rotation.order = 'YXZ';
+  rover.rotation.y = heading;
+  rover.rotation.x = _smoothPitch;
+  rover.rotation.z = _smoothRoll;
+}
+
+let manualControlActive = false;
+let manualMovement = {forward:0, turn:0};
+let manualSpeed = 5;
+let keysPressed = {};
+
+// Solar charging system
+let lastChargeTime = Date.now();
+const CHARGE_RATE = 3;
+const CHARGE_INTERVAL = 5000;
+
+function updateSolarCharging() {
+  const currentTime = Date.now();
+  const elapsed = currentTime - lastChargeTime;
+  
+  const dayProgress = (currentTime * 0.0001) % 1;
+  const sunIsUp = dayProgress < 0.7;
+  
+  if(sunIsUp && battery < 100 && elapsed >= CHARGE_INTERVAL) {
+    battery = Math.min(100, battery + CHARGE_RATE);
+    lastChargeTime = currentTime;
+    addLog(`Solar charging: +${CHARGE_RATE}% battery`, 'success');
+  }
+  
+  return sunIsUp;
+}
+
+// UI Functions
+function setMode(newMode){
+  mode = newMode;
+  document.querySelectorAll('.mode-buttons button').forEach(b=>b.classList.remove('active'));
+  document.getElementById(newMode).classList.add('active');
+}
+
+function updateUI(){
+  const sunIsUp = updateSolarCharging();
+  
+  document.getElementById('mode-display').textContent = mode.charAt(0).toUpperCase()+mode.slice(1);
+  document.getElementById('battery-display').textContent = battery.toFixed(1)+'%';
+  document.getElementById('battery-bar').style.width = battery+'%';
+  document.getElementById('samples-display').textContent = samplesCollected+'/5';
+  document.getElementById('rocks-display').textContent = rocksMined+'/8';
+  document.getElementById('distance-display').textContent = distance.toFixed(1)+' m';
+  
+  const mins = Math.floor(missionTime/60);
+  const secs = Math.floor(missionTime%60);
+  document.getElementById('time-display').textContent = mins+':'+(secs<10?'0':'')+secs;
+  
+  const batteryDisplay = document.getElementById('battery-display');
+  const batteryBar = document.getElementById('battery-bar');
+  
+  if(sunIsUp && battery < 100) {
+    batteryDisplay.classList.add('charging');
+    batteryBar.classList.add('charging');
+  } else {
+    batteryDisplay.classList.remove('charging');
+    batteryBar.classList.remove('charging');
+  }
+}
+
+function addLog(message, type='info'){
+  const logContent = document.getElementById('log-content');
+  const entry = document.createElement('div');
+  entry.className = 'log-entry ' + type;
+  entry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+  logContent.insertBefore(entry, logContent.firstChild);
+  
+  while(logContent.children.length > 10){
+    logContent.removeChild(logContent.lastChild);
+  }
+}
+
+// Mode buttons
+document.getElementById('explore').onclick = () => setMode('explore');
+document.getElementById('drill').onclick = () => {
+  setMode('drill');
+  checkNearbyRocks();
+};
+document.getElementById('collect').onclick = () => setMode('collect');
+document.getElementById('analyze').onclick = () => setMode('analyze');
+
+// Check for nearby rocks to drill
+let isDrilling = false;
+
+// === DRILL SEQUENCE STATE ===
+let drillSequenceActive = false;
+let drillPhase = 0;       // 0=idle, 1=approach, 2=contact, 3=drilling, 4=retract
+let drillPhaseTimer = 0;
+let drillTarget = null;   // current rock/sample being drilled
+let drillProgress = 0;    // 0-100 progress bar
+
+// Drill dust/debris particles
+const drillParticles = [];
+for(let i = 0; i < 60; i++) {
+  const pGeo = new THREE.SphereGeometry(0.04 + Math.random()*0.05, 5, 5);
+  const pMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color().setHSL(0.08 + Math.random()*0.06, 0.6, 0.5 + Math.random()*0.2),
+    transparent: true,
+    opacity: 0
+  });
+  const p = new THREE.Mesh(pGeo, pMat);
+  p.visible = false;
+  p.userData = { active: false, vx:0, vy:0, vz:0, life:0, maxLife:1 };
+  scene.add(p);
+  drillParticles.push(p);
+}
+
+// Drill spark particles (brighter, faster)
+const drillSparks = [];
+for(let i = 0; i < 30; i++) {
+  const sGeo = new THREE.SphereGeometry(0.025, 4, 4);
+  const sMat = new THREE.MeshBasicMaterial({
+    color: 0xffcc44,
+    transparent: true,
+    opacity: 0
+  });
+  const s = new THREE.Mesh(sGeo, sMat);
+  s.visible = false;
+  s.userData = { active: false, vx:0, vy:0, vz:0, life:0 };
+  scene.add(s);
+  drillSparks.push(s);
+}
+
+// Drill spot light (illuminates drilling area)
+const drillSpotLight = new THREE.PointLight(0xff8800, 0, 3);
+scene.add(drillSpotLight);
+
+// Drill status overlay (HTML)
+const drillOverlay = document.createElement('div');
+drillOverlay.id = 'drill-overlay';
+drillOverlay.style.cssText = `
+  position:fixed; bottom:240px; right:20px;
+  background:rgba(15,23,42,0.92); padding:14px 18px;
+  border-radius:12px; border:1px solid rgba(255,140,0,0.6);
+  color:#e5e7eb; min-width:220px; display:none;
+  backdrop-filter:blur(10px); z-index:20;
+`;
+drillOverlay.innerHTML = `
+  <div style="color:#ff8c00; font-weight:700; margin-bottom:10px; font-size:14px; letter-spacing:0.5px;">⚙️ DRILL SEQUENCE  <span style="font-size:10px;color:#64748b;font-weight:400;">[F] to abort</span></div>
+  <div id="drill-phase-label" style="color:#94a3b8; font-size:12px; margin-bottom:8px; min-height:16px;">Idle</div>
+  <div style="display:flex;gap:4px;margin-bottom:8px;">
+    <div id="dp1" style="flex:1;height:4px;border-radius:2px;background:#1e293b;"></div>
+    <div id="dp2" style="flex:1;height:4px;border-radius:2px;background:#1e293b;"></div>
+    <div id="dp3" style="flex:3;height:4px;border-radius:2px;background:#1e293b;"></div>
+    <div id="dp4" style="flex:1;height:4px;border-radius:2px;background:#1e293b;"></div>
+  </div>
+  <div style="background:#1e293b; border-radius:6px; height:12px; overflow:hidden; box-shadow:inset 0 1px 3px rgba(0,0,0,0.5);">
+    <div id="drill-progress-bar" style="height:100%; width:0%; background:linear-gradient(90deg,#ea580c,#fbbf24,#fef08a); transition:width 0.08s ease; box-shadow:0 0 10px rgba(255,140,0,0.8);"></div>
+  </div>
+  <div style="display:flex;justify-content:space-between;margin-top:5px;">
+    <span style="color:#64748b;font-size:11px;">Progress</span>
+    <span id="drill-pct" style="color:#ff8c00; font-weight:700; font-size:12px;">0%</span>
+  </div>
+`;
+document.body.appendChild(drillOverlay);
+
+function spawnDrillParticles(worldPos) {
+  let count = 0;
+  drillParticles.forEach(p => {
+    if(!p.userData.active && count < 8) {
+      p.position.copy(worldPos);
+      p.position.x += (Math.random()-0.5)*0.2;
+      p.position.z += (Math.random()-0.5)*0.2;
+      const speed = 0.8 + Math.random()*1.5;
+      const angle = Math.random() * Math.PI * 2;
+      p.userData.vx = Math.cos(angle)*speed*0.4;
+      p.userData.vy = 0.5 + Math.random()*1.5;
+      p.userData.vz = Math.sin(angle)*speed*0.4;
+      p.userData.life = 0;
+      p.userData.maxLife = 0.6 + Math.random()*0.5;
+      p.userData.active = true;
+      p.visible = true;
+      p.material.opacity = 0.9;
+      p.scale.setScalar(1);
+      count++;
+    }
+  });
+  // Sparks
+  let sc = 0;
+  drillSparks.forEach(s => {
+    if(!s.userData.active && sc < 5) {
+      s.position.copy(worldPos);
+      const speed = 2 + Math.random()*3;
+      const angle = Math.random() * Math.PI * 2;
+      const tilt = (Math.random()-0.5) * Math.PI;
+      s.userData.vx = Math.cos(angle)*speed*Math.cos(tilt);
+      s.userData.vy = Math.abs(Math.sin(tilt))*speed;
+      s.userData.vz = Math.sin(angle)*speed*Math.cos(tilt);
+      s.userData.life = 0;
+      s.userData.active = true;
+      s.visible = true;
+      s.material.opacity = 1.0;
+      sc++;
+    }
+  });
+}
+
+function updateDrillParticles(delta) {
+  drillParticles.forEach(p => {
+    if(!p.userData.active) return;
+    p.userData.life += delta;
+    const t = p.userData.life / p.userData.maxLife;
+    p.position.x += p.userData.vx * delta;
+    p.position.y += p.userData.vy * delta;
+    p.position.z += p.userData.vz * delta;
+    p.userData.vy -= 3 * delta; // gravity
+    p.material.opacity = Math.max(0, 1 - t*t);
+    p.scale.setScalar(1 + t * 0.5);
+    if(t >= 1) { p.userData.active = false; p.visible = false; }
+  });
+  drillSparks.forEach(s => {
+    if(!s.userData.active) return;
+    s.userData.life += delta;
+    s.position.x += s.userData.vx * delta;
+    s.position.y += s.userData.vy * delta;
+    s.position.z += s.userData.vz * delta;
+    s.userData.vy -= 8 * delta;
+    s.material.opacity = Math.max(0, 1 - s.userData.life * 4);
+    if(s.userData.life > 0.4) { s.userData.active = false; s.visible = false; }
+  });
+}
+
+// Arm rest positions (kept for reference — arm now controlled via joint rotations)
+// armRestPose is defined alongside the IDD arm above
+
+function startDrillSequence(target) {
+  if(drillSequenceActive) return;
+  drillSequenceActive = true;
+  drillTarget = target;
+  drillPhase = 1;
+  drillPhaseTimer = 0;
+  drillProgress = 0;
+  drillOverlay.style.display = 'block';
+  addLog('IDD arm deploying — drill sequence initiated', 'info');
+}
+
+function endDrillSequence(success) {
+  drillSequenceActive = false;
+  isDrilling = false;
+  drillPhase = 0;
+  drillPhaseTimer = 0;
+  drillProgress = 0;
+  drillOverlay.style.display = 'none';
+  drillSpotLight.intensity = 0;
+  // Smoothly snap arm back to rest pose
+  seg1.rotation.z = armRestPose.seg1z;
+  seg2.rotation.z = armRestPose.seg2z;
+  turretGroup.rotation.z = armRestPose.turretZ;
+  if(success) {
+    addLog('Drill sequence complete — sample extracted!', 'success');
+  }
+}
+
+function updateDrillSequence(delta) {
+  if(!drillSequenceActive || !drillTarget) return;
+
+  drillPhaseTimer += delta;
+  const phaseLabels = [
+    'Idle',
+    '⚙️ Positioning IDD arm…',
+    '⚡ Contact — initiating rotation',
+    '🔩 Drilling core sample…',
+    '↑ Retracting arm…'
+  ];
+  document.getElementById('drill-phase-label').textContent = phaseLabels[drillPhase] || '';
+
+  // Get drill tip world position for particles and light
+  const drillWorldPos = new THREE.Vector3();
+  drill.getWorldPosition(drillWorldPos);
+  drillWorldPos.y = Math.max(0.12, rover.position.y + 0.06);
+
+  // ── Phase 1: Arm sweep forward + down (1.6s) ──
+  if (drillPhase === 1) {
+    const t = Math.min(drillPhaseTimer / 1.6, 1.0);
+    // Cubic ease-in-out for smooth mechanical motion
+    const ease = t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t+2,3)/2;
+    seg1.rotation.z      = armRestPose.seg1z  + ease * -0.95;   // shoulder swings forward
+    seg2.rotation.z      = armRestPose.seg2z  + ease *  0.80;   // elbow unfolds
+    turretGroup.rotation.z = armRestPose.turretZ + ease * -0.60; // wrist angles down
+    // Bit spins up from rest
+    drill.rotation.y += delta * (2 + t * 10);
+    drillProgress = t * 14;
+    // Small shoulder camera shake
+    if (t > 0.3 && t < 0.9 && Math.random() < 0.2) {
+      iddRoot.rotation.z = (Math.random() - 0.5) * 0.01;
+    }
+    if (t >= 1.0) { drillPhase = 2; drillPhaseTimer = 0; }
+
+  // ── Phase 2: Drill bit makes contact — impact vibration (0.7s) ──
+  } else if (drillPhase === 2) {
+    const t = drillPhaseTimer / 0.7;
+    // Rapid percussive jitter on contact
+    const jitter = Math.sin(drillPhaseTimer * 80) * 0.015 * (1 - t);
+    seg1.rotation.z      = (armRestPose.seg1z  - 0.95) + jitter;
+    seg2.rotation.z      = (armRestPose.seg2z  + 0.80) + jitter * 0.8;
+    turretGroup.rotation.z = (armRestPose.turretZ - 0.60) + jitter * 0.6;
+    drill.rotation.y -= delta * (16 * (drillSpeedLevel / 5));
+    drillProgress = 14 + t * 8;
+    // Contact light flash
+    drillSpotLight.position.copy(drillWorldPos);
+    drillSpotLight.intensity = 2.0 + Math.sin(drillPhaseTimer * 60) * 1.0;
+    drillSpotLight.color.setHex(0xff9900);
+    // First sparks on contact
+    if (Math.random() < 0.8) spawnDrillParticles(drillWorldPos);
+    if (drillPhaseTimer >= 0.7) { drillPhase = 3; drillPhaseTimer = 0; }
+
+  // ── Phase 3: Full drilling (28.0s) — fast spin, heavy vibration, particle storm ──
+  } else if (drillPhase === 3) {
+    const t = drillPhaseTimer / 28.0;
+    // Full-speed rotation — scaled by drillSpeedLevel
+    drill.rotation.y -= delta * (28 * (drillSpeedLevel / 5));
+    drillProgress = 22 + t * 72;
+
+    // Multi-frequency vibration — different amplitudes per joint (realistic resonance)
+    const vib = delta > 0 ? 1 : 0; // guard
+    seg1.rotation.z = (armRestPose.seg1z - 0.95)
+      + Math.sin(drillPhaseTimer * 52) * 0.014
+      + Math.sin(drillPhaseTimer * 13) * 0.006;
+    seg2.rotation.z = (armRestPose.seg2z + 0.80)
+      + Math.sin(drillPhaseTimer * 47 + 1.1) * 0.011
+      + Math.sin(drillPhaseTimer * 19) * 0.005;
+    turretGroup.rotation.z = (armRestPose.turretZ - 0.60)
+      + Math.sin(drillPhaseTimer * 43 + 2.3) * 0.009;
+    // Elbow secondary vibration
+    elbow.rotation.z = Math.sin(drillPhaseTimer * 61) * 0.008;
+
+    // Dense particle emission — more as drilling progresses
+    const emitRate = 0.4 + t * 0.5;
+    if (Math.random() < emitRate) spawnDrillParticles(drillWorldPos);
+
+    // Flickering orange/yellow drill spot light
+    drillSpotLight.position.copy(drillWorldPos);
+    drillSpotLight.intensity = 3.0 + Math.sin(Date.now() * 0.045) * 1.2;
+    drillSpotLight.color.setHex(Math.random() < 0.15 ? 0xffcc44 : 0xff7700);
+
+    // Rock crumbles away
+    if (drillTarget && !drillTarget._freeAir && !drillTarget.mined) {
+      const scl = Math.max(0.15, 1 - t * 0.8);
+      drillTarget.group.scale.setScalar(scl);
+    }
+
+    if (drillPhaseTimer >= 28.0) {
+      // Complete the drill
+      if (drillTarget && !drillTarget._freeAir && !drillTarget.mined) {
+        drillTarget.mined = true;
+        drillTarget.group.visible = false;
+        rocksMined++;
+        battery -= 1;
+        addLog(`Rock cored! Minerals extracted (${rocksMined}/8)`, 'success');
+        updateUI();
+      }
+      elbow.rotation.z = 0; // reset elbow jitter
+      drillPhase = 4;
+      drillPhaseTimer = 0;
+    }
+
+  // ── Phase 4: Retract arm (9.6s) ──
+  } else if (drillPhase === 4) {
+    const t = Math.min(drillPhaseTimer / 9.6, 1.0);
+    const ease = t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t+2,3)/2;
+    seg1.rotation.z      = (armRestPose.seg1z  - 0.95) + ease * 0.95;
+    seg2.rotation.z      = (armRestPose.seg2z  + 0.80) - ease * 0.80;
+    turretGroup.rotation.z = (armRestPose.turretZ - 0.60) + ease * 0.60;
+    // Bit spins down
+    const spinDown = Math.max(0, 28 * (1 - ease));
+    drill.rotation.y -= delta * spinDown;
+    drillSpotLight.intensity = Math.max(0, drillSpotLight.intensity * 0.88);
+    drillProgress = 94 + t * 6;
+    if (t >= 1.0) { endDrillSequence(true); }
+  }
+
+  // Update overlay
+  document.getElementById('drill-progress-bar').style.width = Math.min(100, drillProgress).toFixed(1) + '%';
+  document.getElementById('drill-pct').textContent = Math.min(100, drillProgress).toFixed(0) + '%';
+  // Update phase pips
+  const pipColors = ['#1e293b','#ff8c00','#ffcc00','#ff4400','#10b981'];
+  for (let i = 1; i <= 4; i++) {
+    const pip = document.getElementById('dp' + i);
+    if (pip) pip.style.background = drillPhase >= i ? pipColors[i] : '#1e293b';
+  }
+}
+
+function checkNearbyRocks() {
+  const roverPos = new THREE.Vector3(rover.position.x, 0, rover.position.z);
+  
+  rocks.forEach((rock, idx) => {
+    if(rock.mined) return;
+    
+    const rockPos = new THREE.Vector3(rock.pos.x, 0, rock.pos.z);
+    const dist = roverPos.distanceTo(rockPos);
+    
+    if(dist < 3) {
+      if(rock.group.children[1]) rock.group.children[1].material.emissiveIntensity = 1;
+      
+      if(mode === 'drill' && dist < 2.5 && !isDrilling && !drillSequenceActive) {
+        isDrilling = true;
+        startDrillSequence(rock);
+      }
+    } else {
+      if(rock.group.children[1]) rock.group.children[1].material.emissiveIntensity = 0.2;
+    }
+  });
+}
+
+// Auto mission
+document.getElementById('auto-mission').onclick = () => {
+  if(battery <= 0){
+    addLog('Battery depleted! Cannot start mission.', 'warning');
+    return;
+  }
+  autoMissionActive = !autoMissionActive;
+  if(autoMissionActive){
+    currentTargetIndex = 0;
+    document.getElementById('auto-mission').textContent = '⏸ Pause Auto Mission';
+    addLog('Autonomous mission started!', 'success');
+  } else {
+    document.getElementById('auto-mission').textContent = '🚀 Start Auto Mission';
+    addLog('Autonomous mission paused', 'info');
+  }
+};
+
+// Manual control toggle
+document.getElementById('control-mode-toggle').onclick = () => {
+  manualControlActive = !manualControlActive;
+  
+  if(manualControlActive){
+    autoMissionActive = false;
+    document.getElementById('auto-mission').textContent = '🚀 Start Auto Mission';
+    document.getElementById('manual-controls').classList.add('active');
+    document.getElementById('auto-controls').style.display = 'none';
+    document.getElementById('keyboard-hint').classList.add('active');
+    document.getElementById('control-mode-toggle').textContent = '🤖 Switch to Auto Mode';
+    addLog('Manual control mode activated', 'success');
+  } else {
+    manualMovement = {forward:0, turn:0};
+    document.getElementById('manual-controls').classList.remove('active');
+    document.getElementById('auto-controls').style.display = 'flex';
+    document.getElementById('keyboard-hint').classList.remove('active');
+    document.getElementById('control-mode-toggle').textContent = '🎮 Switch to Manual Control';
+    addLog('Autonomous mode activated', 'info');
+  }
+};
+
+// Speed slider
+document.getElementById('speed-slider').oninput = (e) => {
+  manualSpeed = parseInt(e.target.value);
+  document.getElementById('speed-display').textContent = manualSpeed;
+};
+
+// Manual drive buttons
+const driveButtons = {
+  forward: () => { manualMovement.forward = 1; },
+  backward: () => { manualMovement.forward = -1; },
+  left: () => { manualMovement.turn = 1; },
+  right: () => { manualMovement.turn = -1; },
+  stop: () => { manualMovement = {forward:0, turn:0}; }
+};
+
+Object.keys(driveButtons).forEach(id => {
+  const btn = document.getElementById(id);
+  
+  btn.onmousedown = btn.ontouchstart = (e) => {
+    e.preventDefault();
+    if(!manualControlActive) return;
+    driveButtons[id]();
+    btn.classList.add('pressed');
+  };
+  
+  btn.onmouseup = btn.onmouseleave = btn.ontouchend = (e) => {
+    e.preventDefault();
+    if(id !== 'stop'){
+      if(id === 'forward' || id === 'backward') manualMovement.forward = 0;
+      if(id === 'left' || id === 'right') manualMovement.turn = 0;
+    }
+    btn.classList.remove('pressed');
+  };
+});
+
+// ══════════════════════════════════════════
+// DRILL KEY TOGGLE  (F key — works always)
+// ══════════════════════════════════════════
+function toggleDrill() {
+  if (drillSequenceActive) {
+    // If actively drilling → abort and retract
+    addLog('Drill sequence aborted — retracting arm', 'warning');
+    drillPhase = 4;               // jump to retract phase
+    drillPhaseTimer = 0;
+    drillOverlay.querySelector && (drillOverlay.style.display = 'block');
+    document.getElementById('drill-phase-label').textContent = 'Aborting — retracting…';
+    return;
+  }
+  // Switch to drill mode if not already there
+  setMode('drill');
+  document.getElementById('drill').classList.add('active');
+
+  // Find nearest unmined rock (or drill free-air if none nearby)
+  const roverPos3 = new THREE.Vector3(rover.position.x, 0, rover.position.z);
+  let nearestRock = null;
+  let nearestDist = Infinity;
+  rocks.forEach(r => {
+    if (r.mined) return;
+    const d = roverPos3.distanceTo(new THREE.Vector3(r.pos.x, 0, r.pos.z));
+    if (d < nearestDist) { nearestDist = d; nearestRock = r; }
+  });
+
+  if (nearestRock && nearestDist < 4.0) {
+    // Drill the nearby rock
+    isDrilling = true;
+    startDrillSequence(nearestRock);
+  } else {
+    // No rock nearby — do a free-air demonstration drill
+    isDrilling = true;
+    startDrillSequence({ mined: false, group: null, pos: { x: rover.position.x, z: rover.position.z }, _freeAir: true });
+    addLog('No rock in range — demo drill active', 'info');
+  }
+}
+
+// ══════════════════════════════════════════
+// DRILL CONTROLS PANEL LOGIC
+// ══════════════════════════════════════════
+let drillSpeedLevel = 5; // 1-10
+const drillControlsPanel = document.getElementById('drill-controls-panel');
+
+function updateDrillControlsPanel() {
+  const isVisible = (mode === 'drill');
+  drillControlsPanel.style.display = isVisible ? 'block' : 'none';
+  document.getElementById('drill-speed-display').textContent = drillSpeedLevel;
+
+  // Update target display
+  const roverPos3 = new THREE.Vector3(rover.position.x, 0, rover.position.z);
+  let nearestRock = null, nearestDist = Infinity;
+  rocks.forEach(r => {
+    if (r.mined) return;
+    const d = roverPos3.distanceTo(new THREE.Vector3(r.pos.x, 0, r.pos.z));
+    if (d < nearestDist) { nearestDist = d; nearestRock = r; }
+  });
+  const targetEl = document.getElementById('drill-target-display');
+  if (nearestRock && nearestDist < 4.0) {
+    targetEl.textContent = `Rock @ ${nearestDist.toFixed(1)}m range`;
+    targetEl.style.color = '#22c55e';
+  } else if (nearestRock) {
+    targetEl.textContent = `Nearest rock: ${nearestDist.toFixed(1)}m (drive closer)`;
+    targetEl.style.color = '#fbbf24';
+  } else {
+    targetEl.textContent = 'No rocks — free-air drill';
+    targetEl.style.color = '#94a3b8';
+  }
+
+  const statusEl = document.getElementById('drill-status-display');
+  if (drillSequenceActive) {
+    const labels = ['', 'Positioning arm', 'Making contact', 'Drilling…', 'Retracting'];
+    statusEl.textContent = labels[drillPhase] || 'Active';
+    statusEl.style.color = '#ff8c00';
+  } else {
+    statusEl.textContent = isDrilling ? 'Active' : 'Idle — press Start';
+    statusEl.style.color = isDrilling ? '#22c55e' : '#94a3b8';
+  }
+}
+
+document.getElementById('drill-start-btn').onclick = () => {
+  if (mode !== 'drill') { setMode('drill'); }
+  if (!drillSequenceActive) {
+    toggleDrill();
+    addLog(`Drill started at speed level ${drillSpeedLevel}`, 'info');
+  }
+};
+
+document.getElementById('drill-stop-btn').onclick = () => {
+  if (drillSequenceActive) {
+    drillPhase = 4;
+    drillPhaseTimer = 0;
+    addLog('Drill stopped — retracting arm', 'warning');
+  } else if (isDrilling) {
+    isDrilling = false;
+    addLog('Drill stopped', 'info');
+  }
+};
+
+document.getElementById('drill-speed-up').onclick = () => {
+  drillSpeedLevel = Math.min(10, drillSpeedLevel + 1);
+  document.getElementById('drill-speed-display').textContent = drillSpeedLevel;
+  addLog(`Drill speed increased to ${drillSpeedLevel}`, 'info');
+};
+
+document.getElementById('drill-speed-down').onclick = () => {
+  drillSpeedLevel = Math.max(1, drillSpeedLevel - 1);
+  document.getElementById('drill-speed-display').textContent = drillSpeedLevel;
+  addLog(`Drill speed decreased to ${drillSpeedLevel}`, 'info');
+};
+
+// Show/hide panel when mode changes
+const origSetMode = setMode;
+// Patch setMode to show/hide drill panel
+const _patchedSetMode = (m) => {
+  origSetMode(m);
+  drillControlsPanel.style.display = m === 'drill' ? 'block' : 'none';
+};
+// Override mode buttons to use patched
+document.getElementById('drill').onclick = () => {
+  _patchedSetMode('drill');
+  checkNearbyRocks();
+};
+document.getElementById('explore').onclick = () => _patchedSetMode('explore');
+document.getElementById('collect').onclick = () => _patchedSetMode('collect');
+document.getElementById('analyze').onclick = () => _patchedSetMode('analyze');
+
+// Keyboard controls
+window.addEventListener('keydown', (e) => {
+  // F key works regardless of manual mode
+  if (e.key.toLowerCase() === 'f') {
+    e.preventDefault();
+    toggleDrill();
+    return;
+  }
+
+  if(!manualControlActive) return;
+  
+  keysPressed[e.key.toLowerCase()] = true;
+  
+  if(e.key.toLowerCase() === 'w' || e.key === 'ArrowUp'){
+    manualMovement.forward = 1;
+    document.getElementById('forward').classList.add('pressed');
+  }
+  if(e.key.toLowerCase() === 's' || e.key === 'ArrowDown'){
+    manualMovement.forward = -1;
+    document.getElementById('backward').classList.add('pressed');
+  }
+  if(e.key.toLowerCase() === 'a' || e.key === 'ArrowLeft'){
+    manualMovement.turn = 1;
+    document.getElementById('left').classList.add('pressed');
+  }
+  if(e.key.toLowerCase() === 'd' || e.key === 'ArrowRight'){
+    manualMovement.turn = -1;
+    document.getElementById('right').classList.add('pressed');
+  }
+  if(e.key === ' '){
+    e.preventDefault();
+    manualMovement = {forward:0, turn:0};
+  }
+  if(e.key.toLowerCase() === 'r'){
+    rover.position.set(0,0,0);
+    rover.userData.heading = 0;
+    rover.rotation.set(0,0,0);
+    _smoothPitch = 0; _smoothRoll = 0;
+    addLog('Rover position reset', 'info');
+  }
+});
+
+window.addEventListener('keyup', (e) => {
+  if(!manualControlActive) return;
+  
+  keysPressed[e.key.toLowerCase()] = false;
+  
+  if(e.key.toLowerCase() === 'w' || e.key === 'ArrowUp'){
+    manualMovement.forward = 0;
+    document.getElementById('forward').classList.remove('pressed');
+  }
+  if(e.key.toLowerCase() === 's' || e.key === 'ArrowDown'){
+    manualMovement.forward = 0;
+    document.getElementById('backward').classList.remove('pressed');
+  }
+  if(e.key.toLowerCase() === 'a' || e.key === 'ArrowLeft'){
+    manualMovement.turn = 0;
+    document.getElementById('left').classList.remove('pressed');
+  }
+  if(e.key.toLowerCase() === 'd' || e.key === 'ArrowRight'){
+    manualMovement.turn = 0;
+    document.getElementById('right').classList.remove('pressed');
+  }
+});
+
+// Reset
+document.getElementById('reset').onclick = () => {
+  rover.position.set(0,0,0);
+  rover.userData.heading = 0;
+  rover.rotation.set(0,0,0);
+  _smoothPitch = 0; _smoothRoll = 0;
+  samplesCollected = 0;
+  rocksMined = 0;
+  battery = 100;
+  distance = 0;
+  missionTime = 0;
+  autoMissionActive = false;
+  currentTargetIndex = 0;
+  manualMovement = {forward:0, turn:0};
+  lastChargeTime = Date.now();
+  isDrilling = false;
+  
+  samples.forEach(s => {
+    s.collected = false;
+    s.group.visible = true;
+  });
+  
+  rocks.forEach(r => {
+    r.mined = false;
+    r.group.visible = true;
+  });
+  
+  setMode('explore');
+  addLog('System reset complete', 'success');
+  updateUI();
+};
+
+
+let drillTimer = 0;
+let chargeTimer = 0;
+
+// Animation variables
+let clawDir = 1;
+let camSpin = 0;
+let drillSpin = 0;
+let trackOffset = 0;
+const clock = new THREE.Clock();
+
+// Autonomous navigation
+function autonomousUpdate(delta){
+  if(!autoMissionActive || samplesCollected >= 5) {
+    if(samplesCollected >= 5 && autoMissionActive){
+      autoMissionActive = false;
+      addLog('MISSION COMPLETE! All samples collected!', 'success');
+      document.getElementById('auto-mission').textContent = '✅ Mission Complete';
+    }
+    return;
+  }
+  
+  while(currentTargetIndex < samples.length && samples[currentTargetIndex].collected){
+    currentTargetIndex++;
+  }
+  
+  if(currentTargetIndex >= samples.length) return;
+  
+  const target = samples[currentTargetIndex];
+  const targetPos = new THREE.Vector3(target.pos.x, 0, target.pos.z);
+  const roverPos = new THREE.Vector3(rover.position.x, 0, rover.position.z);
+  const direction = targetPos.clone().sub(roverPos);
+  const distanceToTarget = direction.length();
+  
+  if(distanceToTarget > 0.5){
+    setMode('explore');
+    direction.normalize();
+    
+    const targetAngle = Math.atan2(direction.x, direction.z);
+    const currentAngle = rover.userData.heading || 0;
+    let angleDiff = targetAngle - currentAngle;
+    
+    while(angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+    while(angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+    
+    rover.userData.heading = (rover.userData.heading || 0) + angleDiff * 0.05;
+    
+    const speed = 2 * delta;
+    const moveVec = new THREE.Vector3(
+      Math.sin(rover.userData.heading) * speed,
+      0,
+      Math.cos(rover.userData.heading) * speed
+    );
+const nextX = rover.position.x + moveVec.x;
+const nextZ = rover.position.z + moveVec.z;
+
+const targetHeight = getMountainHeightAt(nextX, nextZ);
+const currentHeight = rover.position.y;
+const heightDiff = targetHeight - currentHeight;
+// Slow down on steep climbs (steeper = slower, like a real vehicle)
+const slopeAngle = Math.abs(Math.atan(heightDiff / (speed + 0.0001)));
+const slopeFactor = Math.max(0.25, Math.cos(slopeAngle));
+
+if (!isMountainBlocked(nextX, nextZ) && !isSlopeTooSteep(currentHeight, targetHeight)) {
+  rover.position.x = nextX;
+  rover.position.z = nextZ;
+  // Fast Y snap - rover must stay on surface, not float or sink through it
+  rover.position.y += (targetHeight - currentHeight) * Math.min(1, delta * 14);
+  distance += speed * slopeFactor;
+} else {
+  rover.userData.heading = (rover.userData.heading || 0) + 0.05;
+}
+
+
+    battery -= delta * (1/120); // 1% per 2 minutes = 1/120 per second
+    trackOffset += speed * 3;
+  } else {
+    if(!target.collected){
+      setMode('collect');
+      setTimeout(()=>{
+        target.collected = true;
+        target.group.visible = false;
+        samplesCollected++;
+        battery -= 0.5;
+        addLog(`Sample ${samplesCollected} collected at (${target.pos.x.toFixed(1)}, ${target.pos.z.toFixed(1)})`, 'success');
+        currentTargetIndex++;
+        updateUI();
+      }, 2000);
+    }
+  }
+}
+
+// Manual control update
+function manualUpdate(delta){
+  if(!manualControlActive) return;
+  
+  const speedFactor = manualSpeed / 5;
+  
+  if(manualMovement.forward !== 0){
+    setMode('explore');
+    const speed = 3 * delta * speedFactor * manualMovement.forward;
+    const moveVec = new THREE.Vector3(
+      Math.sin(rover.userData.heading || 0) * speed,
+      0,
+      Math.cos(rover.userData.heading || 0) * speed
+    );
+ const nextX = rover.position.x + moveVec.x;
+const nextZ = rover.position.z + moveVec.z;
+
+const targetHeight = getMountainHeightAt(nextX, nextZ);
+const currentHeight = rover.position.y;
+const heightDiff = targetHeight - currentHeight;
+const slopeAngle = Math.abs(Math.atan(heightDiff / (Math.abs(speed) + 0.0001)));
+const slopeFactor = Math.max(0.25, Math.cos(slopeAngle));
+
+if (!isMountainBlocked(nextX, nextZ) && !isSlopeTooSteep(currentHeight, targetHeight)) {
+  rover.position.x = nextX;
+  rover.position.z = nextZ;
+  // Fast Y snap - rover must stay on surface
+  rover.position.y += (targetHeight - currentHeight) * Math.min(1, delta * 14);
+  distance += Math.abs(speed) * slopeFactor;
+}
+
+    battery -= delta * (1/120) * speedFactor;
+    trackOffset += speed * 3;
+  }
+  
+  if(manualMovement.turn !== 0){
+    rover.userData.heading = (rover.userData.heading || 0) + manualMovement.turn * delta * 1.5 * speedFactor;
+    battery -= delta * (0.5/120) * speedFactor;
+  }
+  
+  samples.forEach((sample, idx) => {
+    if(sample.collected) return;
+    
+    const samplePos = new THREE.Vector3(sample.pos.x, 0, sample.pos.z);
+    const roverPos = new THREE.Vector3(rover.position.x, 0, rover.position.z);
+    const dist = samplePos.distanceTo(roverPos);
+    
+    if(dist < 2){
+      sample.group.children[1].material.emissiveIntensity = 1;
+      
+      if(dist < 0.8 && !sample.collected){
+        sample.collected = true;
+        sample.group.visible = false;
+        samplesCollected++;
+        battery -= 0.5;
+        addLog(`Manual collection: Sample ${samplesCollected} collected!`, 'success');
+        updateUI();
+      }
+    } else {
+      sample.group.children[1].material.emissiveIntensity = 0.5;
+    }
+  });
+  
+  checkNearbyRocks();
+}
+
+// Animation loop
+function animate(){
+  requestAnimationFrame(animate);
+  const delta = clock.getDelta();
+  
+  controls.update();
+  
+  if(autoMissionActive || manualControlActive){
+    missionTime += delta;
+  }
+  
+  camSpin += delta * 0.5;
+  cam.rotation.y = camSpin;
+  
+  // Spin wheels when moving — faster spin on steeper terrain for torque feel
+  const isMoving = (autoMissionActive && manualMovement.forward !== 0) || (manualControlActive && manualMovement.forward !== 0) || autoMissionActive;
+  if(isMoving) {
+    const dir = manualMovement.forward < 0 ? -1 : 1;
+    const grad = getTerrainGradient(rover.position.x, rover.position.z);
+    const slopeMag = Math.sqrt(grad.gx * grad.gx + grad.gz * grad.gz);
+    const wheelSpinRate = 5 + slopeMag * 4; // faster spin on steep slope
+    wheels.forEach(w => { w.rotation.x += delta * wheelSpinRate * dir; });
+  }
+  
+  // Blink warning light
+  const warnBlink = Math.sin(Date.now() * 0.008) > 0;
+  warnLight.material.emissiveIntensity = warnBlink ? 3.0 : 0.1;
+  roverWarnPointLight.intensity = warnBlink ? 1.5 : 0.0;
+  
+  // Rover headlights always on
+  roverLightL.intensity = 3.0;
+  roverLightR.intensity = 3.0;
+  roverAmbient.intensity = 1.5;
+  
+  leftTreads.children.forEach((tread, i) => {
+    const numTreads = leftTreads.children.length;
+    if(numTreads === 0) return;
+    const angle = ((i / numTreads) * Math.PI + trackOffset) % Math.PI;
+    const radius = 0.5;
+    tread.position.z = Math.sin(angle) * radius;
+    tread.position.y = -Math.cos(angle) * radius;
+    tread.rotation.x = angle;
+  });
+  
+  rightTreads.children.forEach((tread, i) => {
+    const numTreads = rightTreads.children.length;
+    if(numTreads === 0) return;
+    const angle = ((i / numTreads) * Math.PI + trackOffset) % Math.PI;
+    const radius = 0.5;
+    tread.position.z = Math.sin(angle) * radius;
+    tread.position.y = -Math.cos(angle) * radius;
+    tread.rotation.x = angle;
+  });
+  
+  
+  // Drill idle rotation (when in drill mode but not sequencing)
+  if(mode==='drill'){
+    if(!drillSequenceActive) {
+      // Idle drill: slow spin while waiting for contact
+      drill.rotation.y -= delta * 3;
+    }
+    drillTimer += delta;
+    if(drillTimer >= 120){
+      battery = Math.max(0, battery - 1);
+      drillTimer = 0;
+    }
+  } else {
+    // Spin down
+    drill.rotation.y *= 0.96;
+    drillTimer = 0;
+  }
+
+  // Run the full drill sequence state machine
+  updateDrillSequence(delta);
+  updateDrillParticles(delta);
+
+  
+  
+  
+  
+  
+  
+  // Solar charging (non-drill modes)
+  if(mode !== 'drill' && battery < 100){
+    chargeTimer += delta;
+    if(chargeTimer >= 10){
+      battery = Math.min(100, battery + 3);
+      chargeTimer = 0;
+      addLog('Solar charge: +3% battery', 'success');
+    }
+  } else {
+    chargeTimer = 0;
+  }
+
+  autonomousUpdate(delta);
+  manualUpdate(delta);
+  updateRoverTilt(delta);
+  
+  if((mode==='explore' && autoMissionActive) || manualControlActive){
+    battery = Math.max(0, battery);
+    if(battery <= 0){
+      autoMissionActive = false;
+      manualMovement = {forward:0, turn:0};
+      addLog('BATTERY DEPLETED! Recharge required.', 'warning');
+    }
+  }
+  
+  const time = Date.now() * 0.0001;
+  const dayProgress = time % 1;
+  const sunIsUp = dayProgress < 0.7;
+  
+  if(sunIsUp) {
+    const solarIntensity = Math.sin(dayProgress * Math.PI / 0.7);
+    panelL.material.emissiveIntensity = solarIntensity * 0.8;
+    panelR.material.emissiveIntensity = solarIntensity * 0.8;
+    
+    const sunAngle = dayProgress * Math.PI;
+    sunLight.position.x = Math.cos(sunAngle) * 40;
+    sunLight.position.y = Math.sin(sunAngle) * 30 + 5;
+    sunLight.position.z = 10;
+    sun.position.copy(sunLight.position);
+    sunGlow.position.copy(sunLight.position);
+    
+    sun.visible = true;
+    sunGlow.visible = true;
+    sunLight.intensity = solarIntensity * 1.2;
+  } else {
+    panelL.material.emissiveIntensity = 0;
+    panelR.material.emissiveIntensity = 0;
+    sun.visible = false;
+    sunGlow.visible = false;
+    sunLight.intensity = 0.2;
+  }
+  
+  smokeParticles.forEach(smoke => {
+    smoke.position.y += smoke.userData.velocity;
+    smoke.position.x += smoke.userData.drift;
+    smoke.scale.x += 0.01;
+    smoke.scale.z += 0.01;
+    smoke.material.opacity -= 0.002;
+    
+    if(smoke.position.y > 25 || smoke.material.opacity <= 0) {
+      smoke.position.y = 15 + Math.random() * 2;
+      smoke.position.x = (Math.random() - 0.5) * 3;
+      smoke.position.z = (Math.random() - 0.5) * 3;
+      smoke.scale.set(1, 1, 1);
+      smoke.material.opacity = 0.3 + Math.random() * 0.3;
+    }
+  });
+  
+  lavaParticles.forEach(lava => {
+    lava.position.y += lava.userData.velocity;
+    lava.userData.velocity -= 0.005;
+    lava.position.x += lava.userData.arc;
+    
+    if(lava.position.y < 0 || lava.userData.velocity < -0.2) {
+      lava.position.y = 15;
+      lava.position.x = (Math.random() - 0.5) * 2;
+      lava.position.z = (Math.random() - 0.5) * 2;
+      lava.userData.velocity = Math.random() * 0.1 + 0.05;
+      lava.userData.arc = (Math.random() - 0.5) * 0.05;
+    }
+  });
+  
+  volcanoLight.intensity = 2 + Math.sin(Date.now() * 0.003) * 0.5;
+  craterGlow.material.emissiveIntensity = 2 + Math.sin(Date.now() * 0.005) * 0.5;
+  
+  samples.forEach(sample => {
+    if(!sample.collected) {
+      sample.crystal.rotation.y += delta * 0.5;
+    }
+  });
+  
+  rocks.forEach(rock => {
+    if(!rock.mined) {
+      rock.group.rotation.y += delta * 0.3;
+      rock.group.children[1].scale.x = 1 + Math.sin(Date.now() * 0.003) * 0.1;
+      rock.group.children[1].scale.z = 1 + Math.sin(Date.now() * 0.003) * 0.1;
+    }
+  });
+  
+  updateUI();
+  updateDrillControlsPanel();
+  renderer.render(scene,camera);
+}
+
+addLog('Rover systems online', 'success');
+addLog('Ready for autonomous mission', 'info');
+addLog('Solar panels operational - charging when sun is up', 'info');
+
+animate();
+
+window.addEventListener('resize',()=>{
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth,window.innerHeight);
+});
+</script>
+</body>
+</html>
